@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Mój system</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="ikona.png"><link rel="icon" href="ikona.png">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:17px/1.5 system-ui;background:#fff5f6;color:#2a1b1f}main{max-width:340px;padding:24px;text-align:center}img{width:84px;border-radius:24px}input{width:100%;box-sizing:border-box;padding:14px;border:1px solid #e6c9ce;border-radius:14px;font:inherit}button{margin-top:12px;width:100%;padding:14px;border:0;border-radius:14px;background:#d92f45;color:#fff;font:600 17px system-ui}</style></head>
+<body><main><img src="ikona.png" alt=""><p id="t">Otwieram…</p><form id="f" hidden><input id="k" type="password" autocomplete="off" aria-label="Klucz" placeholder="github_pat_…"><button>Otwórz</button></form></main>
+<script>
+(()=>{
+// Ta strona nie zawiera żadnych danych. Pobiera właściwą stronę z prywatnego repozytorium, do którego trzeba mieć klucz.
+const K='moj-system-klucz',C='moj-system-strona',A='https://api.github.com/repos/'+location.hostname.split('.')[0]+'/moj-system-dane/contents/',$=i=>document.getElementById(i);
+const pyt=t=>{$('t').textContent=t;$('f').hidden=false;$('f').onsubmit=e=>{e.preventDefault();localStorage.setItem(K,$('k').value.trim());$('f').hidden=true;$('t').textContent='Otwieram…';start()}};
+const poc=(p,ms)=>fetch(A+p+'?ref=main',{cache:'no-store',signal:AbortSignal.timeout(ms),headers:{Authorization:'Bearer '+localStorage.getItem(K),Accept:'application/vnd.github.raw+json'}});
+async function start(){
+ const h=location.hash.match(/^#k=(\w{20,})$/);if(h){localStorage.setItem(K,h[1]);
+  // iPhone trzyma dane ikony na ekranie osobno, więc tam adres z kluczem musi zostać do dodania ikony
+  if(!/iPhone|iPad/.test(navigator.userAgent)||navigator.standalone)history.replaceState(null,'',location.pathname)}
+ if(!localStorage.getItem(K))return pyt('Zeskanuj kod QR z komputera albo wklej klucz.');
+ try{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await Promise.race([new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',r,{once:true})),new Promise(r=>setTimeout(r,3000))]);
+  await(await caches.open('moj-system-klucz')).put('klucz',new Response(localStorage.getItem(K)))}catch(e){}
+ const c=await caches.open(C),st=await c.match('strona');let html=st&&await st.text();
+ try{const w=await poc('wersja.js',html?5000:20000);if(w.status===401||w.status===404)return pyt('Klucz nie działa albo wygasł. Wklej nowy.');if(!w.ok)throw 0;const n=(await w.text()).match(/'(\w+)'/)[1];
+  if(!html||!html.includes(n)){const r=await poc('index.html',60000);if(!r.ok)throw 0;html=await r.text();await c.put('strona',new Response(html,{headers:{'Content-Type':'text/html;charset=utf-8'}}))}}
+ catch(e){if(!html){$('t').textContent='Brak internetu. Otwórz jeszcze raz, gdy wróci.';return}}
+ html=html.replace('</title>','</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="ikona.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mój system">');
+ document.open();document.write(html);document.close()}
+start();
+})();
+</script></body></html>
